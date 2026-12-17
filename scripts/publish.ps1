@@ -27,6 +27,7 @@ Write-Host "==> Publishing single-file Windows executable (SelfContained=$selfCo
     -r win-x64 `
     --self-contained $selfContainedFlag `
     -p:PublishSingleFile=true `
+    -p:EnableCompressionInSingleFile=true `
     -p:IncludeNativeLibrariesForSelfExtract=true `
     -p:DebugType=None `
     -p:DebugSymbols=false `
