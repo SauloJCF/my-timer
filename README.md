@@ -10,7 +10,8 @@ Timer desktop compacto para Windows (.NET 8 / WPF), sempre à frente das demais 
   - Duração do exercício em segundos (`1` a `3600`)
   - Descanso entre exercícios em segundos (`0` a `3600` — com `0`, pula o descanso)
   - Quantidade de exercícios (`1` a `99`)
-- **Alertas sonoros distintos** (sintetizados em PCM/WAV, sem arquivos externos):
+- **Alertas sonoros configuráveis** (sintetizados em PCM/WAV, sem arquivos externos):
+  - **4 perfis de som** selecionáveis nas configurações com botão de pré-visualização: *Moderno*, *Sino / Boxe*, *Retrô (8-bit)* e *Suave (Zen)*
   - Som ao iniciar o treino
   - Contagem regressiva (`3, 2, 1`) ao finalizar cada exercício
   - Som de transição ao entrar no descanso

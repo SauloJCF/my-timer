@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using MyTimer.Core.Models;
 
 namespace MyTimer.Core.Persistence;
@@ -8,7 +9,8 @@ public sealed class SettingsStore
     private static readonly JsonSerializerOptions SerializerOptions = new()
     {
         WriteIndented = true,
-        PropertyNameCaseInsensitive = true
+        PropertyNameCaseInsensitive = true,
+        Converters = { new JsonStringEnumConverter() }
     };
 
     public string FilePath { get; }
@@ -66,6 +68,11 @@ public sealed class SettingsStore
                 settings.Presets.All(p => p.Id != settings.ActivePresetId))
             {
                 settings.ActivePresetId = null;
+            }
+
+            if (!Enum.IsDefined(settings.SoundProfile))
+            {
+                settings.SoundProfile = SoundProfile.Modern;
             }
 
             return settings;

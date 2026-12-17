@@ -10,17 +10,21 @@ public sealed class SoundPlayerService : IDisposable
     private const uint SndNoDefault = 0x0002;
     private const uint SndMemory = 0x0004;
 
-    private readonly Dictionary<SoundCue, GCHandle> _pinnedBuffers = new();
+    private readonly Dictionary<(SoundProfile Profile, SoundCue Cue), GCHandle> _pinnedBuffers = new();
     private bool _disposed;
 
     public bool IsMuted { get; set; }
+    public SoundProfile Profile { get; set; } = SoundProfile.Modern;
 
     public SoundPlayerService()
     {
-        foreach (SoundCue cue in Enum.GetValues<SoundCue>())
+        foreach (SoundProfile profile in Enum.GetValues<SoundProfile>())
         {
-            byte[] wav = SoundSynthesizer.GenerateWav(cue);
-            _pinnedBuffers[cue] = GCHandle.Alloc(wav, GCHandleType.Pinned);
+            foreach (SoundCue cue in Enum.GetValues<SoundCue>())
+            {
+                byte[] wav = SoundSynthesizer.GenerateWav(cue, profile);
+                _pinnedBuffers[(profile, cue)] = GCHandle.Alloc(wav, GCHandleType.Pinned);
+            }
         }
     }
 
@@ -31,7 +35,7 @@ public sealed class SoundPlayerService : IDisposable
             return;
         }
 
-        if (_pinnedBuffers.TryGetValue(cue, out var handle))
+        if (_pinnedBuffers.TryGetValue((Profile, cue), out var handle))
         {
             PlaySound(handle.AddrOfPinnedObject(), IntPtr.Zero, SndMemory | SndAsync | SndNoDefault);
         }

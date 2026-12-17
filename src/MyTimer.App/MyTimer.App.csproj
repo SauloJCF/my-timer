@@ -7,7 +7,11 @@
     <Nullable>enable</Nullable>
     <AssemblyName>MyTimer</AssemblyName>
     <RootNamespace>MyTimer.App</RootNamespace>
+    <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
   </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="Assets\AppIcon.ico" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\MyTimer.Core\MyTimer.Core.csproj" />
   </ItemGroup>

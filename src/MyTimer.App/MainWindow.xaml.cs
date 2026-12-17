@@ -22,6 +22,15 @@ public partial class MainWindow : Window
     private readonly Stopwatch _tickStopwatch = new();
 
     private bool _isUpdatingInputs;
+    private int _previewCueIndex;
+
+    private static readonly (SoundCue Cue, string Label)[] PreviewCues =
+    [
+        (SoundCue.WorkoutStart, "Som: Início"),
+        (SoundCue.ExerciseCountdown, "Som: Contagem"),
+        (SoundCue.RestStart, "Som: Descanso"),
+        (SoundCue.WorkoutComplete, "Som: Final")
+    ];
 
     private static readonly SolidColorBrush BlueBrush = new(Color.FromRgb(0x3B, 0x82, 0xF6));
     private static readonly SolidColorBrush GreenBrush = new(Color.FromRgb(0x22, 0xC5, 0x5E));
@@ -40,7 +49,8 @@ public partial class MainWindow : Window
 
         _soundPlayer = new SoundPlayerService
         {
-            IsMuted = _settings.IsMuted
+            IsMuted = _settings.IsMuted,
+            Profile = _settings.SoundProfile
         };
 
         _engine = new WorkoutTimerEngine(_settings.LastConfig);
@@ -64,6 +74,7 @@ public partial class MainWindow : Window
 
         RestoreWindowPosition();
         PopulatePresetList();
+        PopulateSoundProfiles();
         SyncInputsFromConfig(_engine.Config);
         UpdateMuteVisuals();
         UpdateTimerVisuals();
@@ -147,6 +158,22 @@ public partial class MainWindow : Window
             PresetComboBox.SelectedItem = active;
             PresetNameBox.Text = active?.Name ?? "Meu Timer";
             DeletePresetButton.IsEnabled = active is not null;
+        }
+        finally
+        {
+            _isUpdatingInputs = false;
+        }
+    }
+
+    private void PopulateSoundProfiles()
+    {
+        _isUpdatingInputs = true;
+        try
+        {
+            SoundProfileComboBox.ItemsSource = SoundProfileCatalog.All;
+            SoundProfileComboBox.SelectedItem = SoundProfileCatalog.All
+                .FirstOrDefault(o => o.Profile == _settings.SoundProfile)
+                ?? SoundProfileCatalog.All[0];
         }
         finally
         {
@@ -364,6 +391,7 @@ public partial class MainWindow : Window
         }
 
         _settings.IsMuted = _soundPlayer.IsMuted;
+        _settings.SoundProfile = _soundPlayer.Profile;
         _settings.LastConfig = _engine.Config;
         _settingsStore.Save(_settings);
 
@@ -519,6 +547,43 @@ public partial class MainWindow : Window
             SyncInputsFromConfig(config);
             UpdateTimerVisuals();
         }
+    }
+
+    private void SoundProfileComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isUpdatingInputs)
+        {
+            return;
+        }
+
+        if (SoundProfileComboBox.SelectedItem is SoundProfileOption option)
+        {
+            _soundPlayer.Profile = option.Profile;
+            _settings.SoundProfile = option.Profile;
+            _settingsStore.Save(_settings);
+            _previewCueIndex = 0;
+
+            if (!_soundPlayer.IsMuted)
+            {
+                _soundPlayer.Play(SoundCue.WorkoutStart);
+            }
+
+            ShowSaveFeedback($"Som: {option.DisplayName}");
+        }
+    }
+
+    private void TestSoundButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_soundPlayer.IsMuted)
+        {
+            ShowSaveFeedback("Som silenciado");
+            return;
+        }
+
+        var (cue, label) = PreviewCues[_previewCueIndex % PreviewCues.Length];
+        _previewCueIndex = (_previewCueIndex + 1) % PreviewCues.Length;
+        _soundPlayer.Play(cue);
+        ShowSaveFeedback(label);
     }
 
     private void SavePresetButton_Click(object sender, RoutedEventArgs e)

@@ -23,9 +23,9 @@ Phases: `Idle -> Exercise -> (Rest -> Exercise)* -> Completed`.
 
 ## Audio synthesis and playback
 
-- `SoundSynthesizer.GenerateWav(SoundCue)` renders 16-bit mono 44.1 kHz PCM WAV using additive sine + 2nd harmonic with raised-cosine attack/release envelopes (zero clicks).
-- Every `SoundCue` enum member must produce a distinct waveform (enforced by tests).
-- `SoundPlayerService` allocates and pins each cue's WAV `byte[]` once at startup via `GCHandle.Alloc(..., GCHandleType.Pinned)` because `winmm.dll` `PlaySound` with `SND_MEMORY | SND_ASYNC` reads the memory asynchronously after returning. Always free handles in `Dispose()` after calling `PlaySound(IntPtr.Zero, IntPtr.Zero, 0)` to halt playback first.
+- `SoundSynthesizer.GenerateWav(SoundCue, SoundProfile)` renders 16-bit mono 44.1 kHz PCM WAV across 4 configurable `SoundProfile` themes (`Modern`, `GymBell`, `Retro`, `Soft`) with raised-cosine attack/release envelopes (zero clicks) and per-timbre harmonics/decay.
+- Every `(SoundProfile, SoundCue)` combination must produce a distinct waveform, and `SoundProfileCatalog.All` must list every `SoundProfile` (both enforced by tests).
+- `SoundPlayerService` allocates and pins every `(SoundProfile, SoundCue)` WAV `byte[]` once at startup via `GCHandle.Alloc(..., GCHandleType.Pinned)` because `winmm.dll` `PlaySound` with `SND_MEMORY | SND_ASYNC` reads the memory asynchronously after returning. Always free handles in `Dispose()` after calling `PlaySound(IntPtr.Zero, IntPtr.Zero, 0)` to halt playback first.
 
 ## Persistence (`SettingsStore`)
 

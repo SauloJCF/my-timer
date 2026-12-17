@@ -198,31 +198,43 @@ RunTest("Pause and resume preserves remaining time without re-triggering Workout
     AssertEqual(8, engine.DisplayedSeconds);
 });
 
-// 5. WAV synthesizer produces valid distinct PCM 16-bit WAV headers and audio for every cue
-RunTest("SoundSynthesizer generates valid distinct WAV payloads for all SoundCues", () =>
+// 5. WAV synthesizer produces valid distinct PCM 16-bit WAV headers and audio for every profile & cue
+RunTest("SoundSynthesizer generates valid distinct WAV payloads for all SoundProfiles and SoundCues", () =>
 {
-    var payloads = new Dictionary<SoundCue, byte[]>();
-    foreach (SoundCue cue in Enum.GetValues<SoundCue>())
+    var allProfiles = Enum.GetValues<SoundProfile>();
+    var allCues = Enum.GetValues<SoundCue>();
+    var catalogProfiles = SoundProfileCatalog.All.Select(o => o.Profile).ToArray();
+
+    AssertEqual(allProfiles.Length, catalogProfiles.Length, "SoundProfileCatalog should expose every SoundProfile");
+    foreach (var profile in allProfiles)
     {
-        byte[] wav = SoundSynthesizer.GenerateWav(cue);
-        AssertTrue(wav.Length > 44, $"WAV for {cue} must contain PCM samples.");
-        AssertEqual("RIFF", Encoding.ASCII.GetString(wav, 0, 4), $"RIFF header for {cue}");
-        AssertEqual("WAVE", Encoding.ASCII.GetString(wav, 8, 4), $"WAVE header for {cue}");
-        AssertEqual("fmt ", Encoding.ASCII.GetString(wav, 12, 4), $"fmt header for {cue}");
-        AssertEqual("data", Encoding.ASCII.GetString(wav, 36, 4), $"data header for {cue}");
-        payloads[cue] = wav;
+        AssertTrue(catalogProfiles.Contains(profile), $"SoundProfileCatalog missing {profile}");
     }
 
-    // Ensure every sound cue is audibly distinct (different generated waveform)
-    var uniqueHashes = payloads.Values
-        .Select(bytes => Convert.ToBase64String(System.Security.Cryptography.SHA256.HashData(bytes)))
-        .Distinct()
-        .Count();
-    AssertEqual(payloads.Count, uniqueHashes, "Every SoundCue should have a unique synthesized waveform");
+    var allHashes = new HashSet<string>();
+    foreach (SoundProfile profile in allProfiles)
+    {
+        var profileHashes = new HashSet<string>();
+        foreach (SoundCue cue in allCues)
+        {
+            byte[] wav = SoundSynthesizer.GenerateWav(cue, profile);
+            AssertTrue(wav.Length > 44, $"WAV for ({profile}, {cue}) must contain PCM samples.");
+            AssertEqual("RIFF", Encoding.ASCII.GetString(wav, 0, 4), $"RIFF header for ({profile}, {cue})");
+            AssertEqual("WAVE", Encoding.ASCII.GetString(wav, 8, 4), $"WAVE header for ({profile}, {cue})");
+            AssertEqual("fmt ", Encoding.ASCII.GetString(wav, 12, 4), $"fmt header for ({profile}, {cue})");
+            AssertEqual("data", Encoding.ASCII.GetString(wav, 36, 4), $"data header for ({profile}, {cue})");
+
+            string hash = Convert.ToBase64String(System.Security.Cryptography.SHA256.HashData(wav));
+            AssertTrue(profileHashes.Add(hash), $"Duplicate waveform inside profile {profile} for cue {cue}");
+            AssertTrue(allHashes.Add(hash), $"Duplicate waveform across profiles for ({profile}, {cue})");
+        }
+    }
+
+    AssertEqual(allProfiles.Length * allCues.Length, allHashes.Count, "Every (SoundProfile, SoundCue) waveform should be unique");
 });
 
-// 6. Settings persistence (load defaults, save preset, update preset, reload, delete)
-RunTest("SettingsStore persists last config and named presets cleanly", () =>
+// 6. Settings persistence (load defaults, save preset, update preset, reload, delete, sound profile & legacy compat)
+RunTest("SettingsStore persists last config, named presets, and SoundProfile with backward compatibility", () =>
 {
     string tempDir = Path.Combine(Path.GetTempPath(), $"MyTimerTest_{Guid.NewGuid():N}");
     string tempFile = Path.Combine(tempDir, "settings.json");
@@ -233,7 +245,9 @@ RunTest("SettingsStore persists last config and named presets cleanly", () =>
         var settings = store.Load();
         AssertTrue(File.Exists(tempFile), "Default settings file should be created on first load.");
         AssertTrue(settings.Presets.Count >= 3, "Default presets should be seeded.");
+        AssertEqual(SoundProfile.Modern, settings.SoundProfile, "Default SoundProfile");
 
+        settings.SoundProfile = SoundProfile.GymBell;
         var custom = store.SavePreset(settings, "Meu HIIT", new TimerConfig
         {
             ExerciseSeconds = 45,
@@ -244,6 +258,7 @@ RunTest("SettingsStore persists last config and named presets cleanly", () =>
         // Reload from disk with a new store instance
         var reloaded = new SettingsStore(tempFile).Load();
         AssertEqual(custom.Id, reloaded.ActivePresetId);
+        AssertEqual(SoundProfile.GymBell, reloaded.SoundProfile, "Persisted SoundProfile");
         AssertEqual(45, reloaded.LastConfig.ExerciseSeconds);
         AssertEqual(15, reloaded.LastConfig.RestSeconds);
         AssertEqual(10, reloaded.LastConfig.ExerciseCount);
@@ -270,6 +285,18 @@ RunTest("SettingsStore persists last config and named presets cleanly", () =>
         AssertTrue(deleted, "Preset deletion should succeed.");
         var afterDelete = new SettingsStore(tempFile).Load();
         AssertTrue(afterDelete.Presets.All(p => p.Id != custom.Id), "Deleted preset must be removed.");
+
+        // Backward compatibility: legacy JSON without SoundProfile defaults to SoundProfile.Modern
+        File.WriteAllText(tempFile, """
+        {
+          "LastConfig": { "ExerciseSeconds": 25, "RestSeconds": 10, "ExerciseCount": 4 },
+          "Presets": [],
+          "IsMuted": false
+        }
+        """);
+        var legacy = new SettingsStore(tempFile).Load();
+        AssertEqual(25, legacy.LastConfig.ExerciseSeconds);
+        AssertEqual(SoundProfile.Modern, legacy.SoundProfile, "Legacy settings should default SoundProfile to Modern");
     }
     finally
     {

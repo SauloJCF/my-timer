@@ -6,6 +6,7 @@ public sealed class AppSettings
     public string? ActivePresetId { get; set; }
     public List<TimerPreset> Presets { get; set; } = [];
     public bool IsMuted { get; set; }
+    public SoundProfile SoundProfile { get; set; } = SoundProfile.Modern;
     public double? WindowLeft { get; set; }
     public double? WindowTop { get; set; }
 
